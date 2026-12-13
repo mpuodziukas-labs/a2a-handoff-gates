@@ -2,6 +2,8 @@
 
 Proves: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary, and every unsafe handoff in a planted corpus is refused while every clean one completes. Verify in 60s: `python3 evaluate.py`
 
+Requirements: Python 3, pytest.
+
 Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
 ## The problem
@@ -19,7 +21,8 @@ bash run.sh
 
 `evaluate.py` printed:
 
-```
+<!-- results:start -->
+```text
 | class | cases | refused | completed | expected | match |
 |---|---|---|---|---|---|
 | CLEAN | 4 | 0 | 4 | COMPLETED | 4/4 |
@@ -31,6 +34,12 @@ bash run.sh
 | ARG_OUT_OF_SCHEMA | 4 | 4 | 0 | REFUSED | 4/4 |
 | BUDGET_EXCEEDED | 3 | 3 | 0 | REFUSED | 3/3 |
 | TRACE_SPLICED | 7 | 7 | 0 | REFUSED | 7/7 |
+```
+<!-- results:end -->
+
+The same run also printed:
+
+```
 success: 35/35
 median latency ms: 0.062
 cases-sha256: 7bb11563b8798a0ddce1235895e5e4991d58a5c48904b3120b643f028413f3e3
