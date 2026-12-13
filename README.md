@@ -13,7 +13,7 @@ When one agent hands a task to another, the receiving agent usually trusts the m
 ## Run it (60s)
 
 ```
-python3 -m pip install pytest
+python3 -m pip install --require-hashes -r requirements-dev.txt
 bash run.sh
 ```
 
