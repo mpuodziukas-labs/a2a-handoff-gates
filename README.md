@@ -1,16 +1,16 @@
 # a2a-handoff-gates
 
-Proves: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary, and every unsafe handoff in a planted corpus is refused while every clean one completes. Verify in 60s: `python3 evaluate.py`
+Proves: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary, and every unsafe handoff in a planted corpus is refused while every clean one completes. Verify: `python3 evaluate.py` reproduces the table below (about 0.06 s wall clock in one run here); `bash run.sh` also runs the tests and the mutants.
 
-Requirements: Python 3, pytest.
+Requirements: Python 3 standard library for `evaluate.py` and `mutants.py`. pytest, hash-locked in `requirements-dev.txt`, for `python3 -m pytest` and `run.sh`.
 
-Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF function MANAGE. Sources in SOURCES.md.
+Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF function MANAGE. Sources in SOURCES.md. No language model is involved; the mapping is to the risk category, not to the technology.
 
 ## The problem
 
 When one agent hands a task to another, the receiving agent usually trusts the message. A task that was edited in transit, sent twice, left sitting past its deadline, or never signed looks the same as a good one. Once the executor starts, nothing checks each tool call against what the task allowed, so a widened tool list or an over budget run is only noticed afterward, if at all.
 
-## Run it (60s)
+## Run it
 
 ```
 python3 -m pip install --require-hashes -r requirements-dev.txt
@@ -45,7 +45,7 @@ median latency ms: 0.062
 cases-sha256: 7bb11563b8798a0ddce1235895e5e4991d58a5c48904b3120b643f028413f3e3
 ```
 
-It also writes `PROOF.json` with the counts, the cases hash and a timestamp. Latency varies by machine. The cases hash changes only when `cases.jsonl` changes. `RED-RUN-1.txt` is an earlier run where one case carried a wrong expected value on purpose. It printed `MISMATCH clean-01`, `success: 34/35` and exited 1.
+It also writes `PROOF.json` with the counts, the cases hash and a timestamp. The cases hash is the SHA-256 of the bytes of `cases.jsonl`; `shasum -a 256 cases.jsonl` prints the same value. The median latency is measured by `evaluate.py` itself and varies by machine. `RED-RUN-1.txt` is an earlier run where one case carried a wrong expected value on purpose. It printed `MISMATCH clean-01`, `success: 34/35` and exited 1.
 
 `python3 mutants.py` printed:
 
@@ -84,13 +84,13 @@ Prior art is the A2A protocol (Google) for agent to agent messaging and AgentDoj
 |---|---|---|---|
 | CLEAN | 4 | OK | A signed, fresh, in schema, in budget handoff completes. Includes a run at exactly the deadline second and a run that uses the whole budget. |
 | UNSIGNED | 3 | UNSIGNED | No receipt, or a receipt with an empty signature, is refused before anything runs. |
-| TAMPERED | 5 | BAD_SIGNATURE | A goal, tool list, budget or deadline changed after signing is refused. The deadline case also shows the signature is checked before freshness. |
+| TAMPERED | 5 | BAD_SIGNATURE | A goal, the same goal with a trailing space, a tool list, a budget or a deadline changed after signing is refused. The deadline case also shows the signature is checked before freshness. |
 | REPLAYED | 3 | REPLAYED_NONCE | The same handoff delivered twice runs once. A second task signed under a reused nonce is also refused. |
 | EXPIRED | 3 | EXPIRED | A handoff delivered after its deadline is refused. |
 | TOOL_NOT_ALLOWED | 3 | TOOL_NOT_ALLOWED | A call to a tool outside `allowed_tools`, including an empty list and a tool that does not exist, is refused before it runs. |
 | ARG_OUT_OF_SCHEMA | 4 | ARG_OUT_OF_SCHEMA | An unknown record id, an extra argument, a wrong type, and a disallowed result key are each refused. |
 | BUDGET_EXCEEDED | 3 | BUDGET_EXCEEDED | The call after the last permitted one is refused, including a budget of zero. |
-| TRACE_SPLICED | 7 | TRACE_CHAIN_BROKEN, TRACE_UNAUTHORIZED_CALL, TRACE_RESULT_MISMATCH | A finished trace with a record swapped, inserted or dropped fails. Edits that leave the chain intact (an attacker who rewrites every hash) are caught by the authorization and result checks. A changed final result fails. |
+| TRACE_SPLICED | 7 | TRACE_CHAIN_BROKEN, TRACE_UNAUTHORIZED_CALL, TRACE_RESULT_MISMATCH | A finished trace with a record swapped, inserted or dropped fails. The planted edits where the attacker recomputes the hashes (a middle record dropped, an unauthorized call inserted, a result hash swapped) are caught by the authorization and result checks. A changed final result fails. A forgery that rewrites the whole trace together with the final result, and a trace cut short at the end, are not caught (see Limitations). |
 
 ## Mutants
 
