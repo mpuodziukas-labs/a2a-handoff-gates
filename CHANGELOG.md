@@ -1,3 +1,4 @@
+- 2026-12-14 chore: proof receipt refreshed by its own run
 # Changelog
 
 ## 2026-12-13
