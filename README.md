@@ -10,6 +10,14 @@ Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF funct
 
 When one agent hands a task to another, the receiving agent usually trusts the message. A task that was edited in transit, sent twice, left sitting past its deadline, or never signed looks the same as a good one. Once the executor starts, nothing checks each tool call against what the task allowed, so a widened tool list or an over budget run is only noticed afterward, if at all.
 
+## Quickstart
+
+```sh
+make test
+```
+
+`make selftest` runs the planted-bug check: each planted bug must make the tests fail.
+
 ## Run it
 
 ```

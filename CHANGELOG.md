@@ -1,3 +1,4 @@
+- docs: quickstart and selftest entry point
 - 2026-12-14 chore: proof receipt refreshed by its own run
 # Changelog
 
