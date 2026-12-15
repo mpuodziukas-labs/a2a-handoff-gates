@@ -1,6 +1,9 @@
 - 2026-12-14 chore: proof receipt refreshed by its own run
 # Changelog
 
+## Unreleased
+- docs: plain wording in README (2026-12-14)
+
 ## 2026-12-13
 - docs: README claims reconciled with code after hostile review
 - build: Makefile install hint points at the hash-locked requirements file

@@ -1,6 +1,6 @@
 # a2a-handoff-gates
 
-Proves: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary, and every unsafe handoff in a planted corpus is refused while every clean one completes. Verify: `python3 evaluate.py` reproduces the table below (about 0.06 s wall clock in one run here); `bash run.sh` also runs the tests and the mutants.
+Shows: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary, and every unsafe handoff in a planted corpus is refused while every clean one completes. Verify: `python3 evaluate.py` reproduces the table below (about 0.06 s wall clock in one run here); `bash run.sh` also runs the tests and the mutants.
 
 Requirements: Python 3 standard library for `evaluate.py` and `mutants.py`. pytest, hash-locked in `requirements-dev.txt`, for `python3 -m pytest` and `run.sh`.
 
@@ -78,9 +78,9 @@ Prior art is the A2A protocol (Google) for agent to agent messaging and AgentDoj
 
 `cases.jsonl` holds the planted corpus, one JSON object per line, each with a labeled outcome and reason code. `evaluate.py` runs every case through the whole path, builds the splice attacks for the `TRACE_SPLICED` class, prints the table, and exits 1 on any mismatch or any class with fewer than 3 cases. A crash counts as a mismatch. `mutants.py` copies the repo to a temp directory, disables one check per copy, and requires `evaluate.py` to fail on each. `tests/test_gates.py` has one test per failure class plus one clean test, each with its own inline case, and one test that replays the whole corpus.
 
-## What each planted case proves
+## What each planted case shows
 
-| Class | Cases | Reason code | What it proves |
+| Class | Cases | Reason code | What it shows |
 |---|---|---|---|
 | CLEAN | 4 | OK | A signed, fresh, in schema, in budget handoff completes. Includes a run at exactly the deadline second and a run that uses the whole budget. |
 | UNSIGNED | 3 | UNSIGNED | No receipt, or a receipt with an empty signature, is refused before anything runs. |
@@ -111,13 +111,13 @@ Each mutant disables one check in a temp copy. `evaluate.py` must then exit nonz
 
 ## Honesty
 
-Both agents are scripted Python functions. No language model is in the loop. The tasks and tools are synthetic and written for this repo. The key is a test fixture and is not a secret. Everything runs in one process with an in-memory nonce ledger and a clock passed in as an integer. There is no real A2A protocol wire format, no network, and no transport between the agents. This proves the gate design on a planted corpus. It is not an integration with any agent framework.
+Both agents are scripted Python functions. No language model is in the loop. The tasks and tools are synthetic and written for this repo. The key is a test fixture and is not a secret. Everything runs in one process with an in-memory nonce ledger and a clock passed in as an integer. There is no real A2A protocol wire format, no network, and no transport between the agents. This shows the gate design on a planted corpus. It is not an integration with any agent framework.
 
 ## Limitations
 
 - One shared key means anyone who can verify a handoff can also sign one. Real use wants a key per agent or an asymmetric signature.
 - A planner that holds the key can sign a harmful task that is still inside the schema. The gates check that the executor stays within what was signed, not whether the signed task is a good idea.
-- The hash chain proves the records agree with each other. An attacker who can rewrite the whole trace and also the final result can produce a consistent forgery. Records dropped from the end of a trace that does not include the last `write_result` are not detected. A head hash stored somewhere the executor cannot write would close this, and it is not built.
+- The hash chain shows the records agree with each other. An attacker who can rewrite the whole trace and also the final result can produce a consistent forgery. Records dropped from the end of a trace that does not include the last `write_result` are not detected. A head hash stored somewhere the executor cannot write would close this, and it is not built.
 - The nonce ledger lives in one process and is lost on restart.
 - The argument allowlist is a fixed table for three tools. It is not a schema language.
 - Freshness uses the executor's clock value as given. It does not defend against a wrong clock.
