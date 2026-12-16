@@ -1,6 +1,28 @@
 # a2a-handoff-gates
 
-Shows: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary, and every unsafe handoff in a planted corpus is refused while every clean one completes. Verify: `python3 evaluate.py` reproduces the table below (about 0.06 s wall clock in one run here); `bash run.sh` also runs the tests and the mutants.
+Shows: two scripted Python agents hand one task from a planner agent to an executor agent across a gated boundary. Every unsafe handoff in a planted corpus is refused. Every clean one completes. Verify: `python3 evaluate.py` reproduces the table below (about 0.06 s wall clock in one run here); `bash run.sh` also runs the tests and the mutants.
+
+<!-- if-then:begin sha=df7e1160 -->
+Refuses unsafe handoffs between two scripted agents; exits 1 when a case misses its label.
+
+| if | then | expect |
+|---|---|---|
+| you want to see the evaluator exit 1 on a planted wrong label (one clean case relabelled REFUSED) | run `bash scripts/planted-demo.sh` | exit 1, last lines below |
+
+```text
+| TRACE_SPLICED | 7 | 7 | 0 | REFUSED | 7/7 |
+MISMATCH clean-01 got=COMPLETED/OK want=REFUSED/OK
+success: 34/35
+median latency ms: 0.032
+cases-sha256: 603b529e868a19261b4e16a81b6314370804a4177ad9eed264324e5d25559e66
+```
+
+| caught | limit |
+|---|---|
+| MISMATCH clean-01 got COMPLETED/OK, want REFUSED/OK; CLEAN row 3/4 | One shared signing key and an in-process nonce ledger; a planner that holds the key can sign a harmful task that is still in schema. |
+
+Exit 1 here is the gate holding this repo's own planted cases. It does not grade any other result.
+<!-- if-then:end -->
 
 Requirements: Python 3 standard library for `evaluate.py` and `mutants.py`. pytest, hash-locked in `requirements-dev.txt`, for `python3 -m pytest` and `run.sh`.
 
@@ -8,7 +30,7 @@ Where this fits: OWASP LLM Top 10 2025 LLM06 Excessive Agency; NIST AI RMF funct
 
 ## The problem
 
-When one agent hands a task to another, the receiving agent usually trusts the message. A task that was edited in transit, sent twice, left sitting past its deadline, or never signed looks the same as a good one. Once the executor starts, nothing checks each tool call against what the task allowed, so a widened tool list or an over budget run is only noticed afterward, if at all.
+When one agent hands a task to another, the receiving agent usually trusts the message. A task that was edited in transit, sent twice, left sitting past its deadline, or never signed looks the same as a good one. Once the executor starts, nothing checks each tool call against what the task allowed. A widened tool list or an over budget run is only noticed afterward, if at all.
 
 ## Quickstart
 
@@ -76,15 +98,15 @@ mutants: caught 10/10
 
 Prior art is the A2A protocol (Google) for agent to agent messaging and AgentDojo for testing agents against attacks. Both are named here and neither is claimed. This repo reuses neither, and it does not implement the A2A wire format.
 
-`planner.py` is the planner agent. It builds a `Task` (id, goal, allowed tools, a budget of maximum tool calls, a deadline) and signs a `HandoffReceipt` with HMAC-SHA256 over the canonical JSON of the task plus a nonce. The key is read from `fixtures/test_key.txt` by the caller and is never written into product code. The same file holds the three small helpers every gate shares: `canon` (sorted keys, no spaces), `sha`, and `link`, which extends the hash chain.
+`planner.py` is the planner agent. It builds a `Task` (id, goal, allowed tools, a budget of maximum tool calls, a deadline). It then signs a `HandoffReceipt` with HMAC-SHA256 over the canonical JSON of the task plus a nonce. The key is read from `fixtures/test_key.txt` by the caller and is never written into product code. The same file holds the three small helpers every gate shares: `canon` (sorted keys, no spaces), `sha`, and `link`, which extends the hash chain.
 
-`executor.py` is the executor agent. `accept` takes a handoff only if the receipt is present, the HMAC verifies, the deadline has not passed, and the nonce has not been seen. A refused handoff does not use up its nonce. `run` then walks a scripted plan. Before every tool call `authorize` checks that the tool is in `allowed_tools`, that the arguments match the plain allowlist for that tool, and that the call count is under the budget. Each step appends an authorization record and, if allowed, a call record. Every record carries `prev_hash` and `hash`, so the trace is a hash chain. A denial is recorded and the run stops.
+`executor.py` is the executor agent. `accept` takes a handoff only if the receipt is present, the HMAC verifies, the deadline has not passed, and the nonce has not been seen. A refused handoff does not use up its nonce. `run` then walks a scripted plan. Before every tool call `authorize` checks three things. The tool is in `allowed_tools`. The arguments match the plain allowlist for that tool. The call count is under the budget. Each step appends an authorization record and, if allowed, a call record. Every record carries `prev_hash` and `hash`, so the trace is a hash chain. A denial is recorded and the run stops.
 
 `tools.py` holds three sandboxed fake tools, `lookup_record`, `compute_total` and `write_result`, over in-memory dicts, and the argument allowlist for each. They touch no file, network or process.
 
-`verify_trace.py` takes a finished trace and re-derives the chain from the first record. It then checks that every call record has an earlier allow record for the same step, tool and argument hash, and that the final result equals the hash recorded by the last `write_result` call. It returns `OK` or one reason code.
+`verify_trace.py` takes a finished trace and re-derives the chain from the first record. It then checks that every call record has an earlier allow record for the same step, tool and argument hash. It also checks that the final result equals the hash recorded by the last `write_result` call. It returns `OK` or one reason code.
 
-`cases.jsonl` holds the planted corpus, one JSON object per line, each with a labeled outcome and reason code. `evaluate.py` runs every case through the whole path, builds the splice attacks for the `TRACE_SPLICED` class, prints the table, and exits 1 on any mismatch or any class with fewer than 3 cases. A crash counts as a mismatch. `mutants.py` copies the repo to a temp directory, disables one check per copy, and requires `evaluate.py` to fail on each. `tests/test_gates.py` has one test per failure class plus one clean test, each with its own inline case, and one test that replays the whole corpus.
+`cases.jsonl` holds the planted corpus, one JSON object per line, each with a labeled outcome and reason code. `evaluate.py` runs every case through the whole path and builds the splice attacks for the `TRACE_SPLICED` class. It prints the table. It exits 1 on any mismatch or any class with fewer than 3 cases. A crash counts as a mismatch. `mutants.py` copies the repo to a temp directory, disables one check per copy, and requires `evaluate.py` to fail on each. `tests/test_gates.py` has one test per failure class plus one clean test, each with its own inline case, and one test that replays the whole corpus.
 
 ## What each planted case shows
 
